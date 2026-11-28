@@ -77,7 +77,7 @@ Controls:
 
 New objects retain small creation wizards. A Provider asks for Provider ID, Base URL, and API type. A Model asks for Model ID and applies Pi-compatible defaults. The new object then opens in the panel at General.
 
-For a custom non-built-in Provider, set Provider-level `api` in the Provider panel before adding a Model or starting endpoint discovery. Built-in Providers are not subject to this precondition.
+For a custom non-built-in Provider, set Provider-level `api` in the Provider panel before adding a Model or starting endpoint discovery. Built-in Providers are not subject to this precondition. On Pi 1.6.0, a model added to `qwen-token-plan-individual-cn` can inherit its API and endpoint from Pi.
 
 ### Save behavior
 
@@ -133,6 +133,15 @@ Merge and Replace both preview introduced identities and private identity collis
 Pi Model Config reads `models.json` as JSONC, including comments and trailing commas. Validation builds on the chat configuration surface adapted for Pi 1.1.0 and adds the Pi 1.4.0 classifier image fields and `$schema` type. A successful native save emits canonical JSON. Blank, malformed, or schema-invalid native configuration is never replaced.
 
 The Compat editor covers the Pi 1.1.0 chat surface and Pi 1.4.0 classifier image settings. Boolean fields are labeled with the API family that reads them (OpenAI completions, OpenAI Responses, Anthropic Messages), including mid-conversation dynamic controls (`supportsMidConvoSystemMessages`, `supportsMidConvoToolAdditions`, `supportsMidConvoToolChanges`) and `supportsThinkingTokenBudget`. String fields offer `maxTokensField`, `thinkingFormat` including `baseten`, `cacheControlFormat`, `thinkingTokenBudgetField` (`thinking_token_budget`, `thinking_budget`, `thinking_budget_tokens`), and `sessionAffinityFormat`. Numerics cover `vllmPriority`. JSON objects cover `chatTemplateKwargs`, `chatTemplateArgs`, `openRouterRouting`, and `vercelGatewayRouting`, while JSON arrays edit `allowedFallbackModels` (Anthropic server-side refusal fallback targets with cost metadata). Deprecated compat fields without runtime consumers (`deferredToolsMode`, `supportsToolReferences`) are hidden from active menus and cleanly stripped on save. Legacy `compat.sendSessionIdHeader` offers a previewed fail-closed migration.
+
+Provider, Model, and Model Override Compat also expose these settings on Pi 1.6.0. Clear a setting to inherit its value.
+
+| Field | When to use it |
+| --- | --- |
+| `requiresNonNullAssistantContent` | Send `""` for tool-call-only assistant content when a Chat Completions endpoint rejects `null`. |
+| `requiresToolsWithToolHistory` | Send `tools: []` when tools are disabled but a Chat Completions proxy requires the field after earlier tool calls. |
+| `promptCacheKeyMode` | Control `prompt_cache_key` on OpenAI-compatible Completions and Responses requests: `auto` uses the API default, `enabled` sends the key when caching is active and a key is available, and `disabled` omits it. |
+| `supportsMessageThreads` | Enable or disable Anthropic message threads. Pi enables them by default for `api.anthropic.com`; enable them on a gateway only if it forwards the `thread` field. |
 
 Provider Compat also exposes `imageInput` (`assets`, `images`, or `state-image-urls`) and `sendImageOptInHeader` for Pi 1.4.0 System One classifiers. Choose these only for a service known to support the format; clearing a setting returns control to Pi's defaults or detection. They are Provider-level overrides, not Model or Model Override controls.
 
@@ -218,7 +227,7 @@ The published package contains only root runtime TypeScript modules, the bilingu
 
 | Surface | Current boundary |
 | --- | --- |
-| Native model fields and Compat | Pi 1.4.0 test target; chat configuration adapted from Pi 1.1.0 plus Pi 1.4.0 classifier image settings; future field compatibility is not assumed |
+| Native model fields and Compat | Pi 1.6.0 test target; includes Qwen Individual CN model inheritance and the four Compat settings above. Live provider services are outside these checks. |
 | Model metadata search | Actual extension-loader/command paths checked with Pi 1.4.0 and 1.5.0; scripted component rendering only, not general Pi 1.5.0 compatibility; see [verification](docs/model-metadata-search.md) |
 | Subagent editor | Documented against pi-subagents 0.68.0; other valid fields are preserved |
 | Interactive configuration | Requires Pi TUI; non-TUI calls stop before model configuration IO |
@@ -228,7 +237,7 @@ The published package contains only root runtime TypeScript modules, the bilingu
 
 ## Development
 
-The current Pi test target is **1.4.0**, independent of this extension's package version. When the project follows a new Pi release, its test dependencies—including `@earendil-works/pi-tui`, `@earendil-works/pi-coding-agent`, and directly used Pi packages such as `@earendil-works/pi-ai`—are pinned to the corresponding upstream versions, with the lockfile and relevant host-path checks updated together. These test pins do not change the user's Pi runtime or establish compatibility with every provider or future Pi release.
+The current Pi test target is **1.6.0**, independent of this extension's package version. When the project follows a new Pi release, its test dependencies—including `@earendil-works/pi-tui`, `@earendil-works/pi-coding-agent`, and directly used Pi packages such as `@earendil-works/pi-ai`—are pinned to the corresponding upstream versions, with the lockfile and relevant host-path checks updated together. These test pins do not change the user's Pi runtime or establish compatibility with every provider or future Pi release.
 
 ```bash
 npm ci

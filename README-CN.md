@@ -77,7 +77,7 @@ cp -r pi-model-config .pi/extensions/model-config
 
 创建流程仍是最小向导。Provider 只询问 Provider ID、Base URL、API type；Model 只询问 Model ID 并使用 Pi-compatible 默认值。创建完成后会在 General 分类打开面板。
 
-对于自定义非内置 Provider，添加 Model 或启动端点发现之前，必须先在 Provider 面板设置 Provider 级 `api`。内置 Provider 不受此限制。
+对于自定义非内置 Provider，添加 Model 或启动端点发现之前，必须先在 Provider 面板设置 Provider 级 `api`。内置 Provider 不受此限制。在 Pi 1.6.0 中，向 `qwen-token-plan-individual-cn` 添加模型时，API 和端点可以直接继承 Pi 的内置配置。
 
 ### 保存语义
 
@@ -133,6 +133,15 @@ Merge 和 Replace 都会预览新增 identity 与私有 identity 冲突。复用
 Pi Model Config 以 JSONC 读取 `models.json`，支持注释和尾逗号。校验以适配 Pi 1.1.0 时的聊天配置面为基础，并增加 Pi 1.4.0 分类器图片字段和 `$schema` 类型。成功保存原生配置时写出规范 JSON。空白、损坏或不满足 schema 的原生配置不会被替换。
 
 Compat 编辑器覆盖 Pi 1.1.0 聊天配置面和 Pi 1.4.0 分类器图片设置。布尔字段标注读取它的 API 家族（OpenAI completions、OpenAI Responses、Anthropic Messages），包含中途动态工具与系统消息控制（`supportsMidConvoSystemMessages`、`supportsMidConvoToolAdditions`、`supportsMidConvoToolChanges`）以及 `supportsThinkingTokenBudget`；字符串字段提供 `maxTokensField`、含 `baseten` 的 `thinkingFormat`、`cacheControlFormat`、`thinkingTokenBudgetField`（`thinking_token_budget`、`thinking_budget`、`thinking_budget_tokens`）、`sessionAffinityFormat`；数值字段覆盖 `vllmPriority`；JSON 对象编辑 `chatTemplateKwargs`、`chatTemplateArgs`、`openRouterRouting`、`vercelGatewayRouting`；JSON 数组编辑 `allowedFallbackModels`（Anthropic 服务端 refusal fallback 列表与本地 cost 元数据）。已废弃无消费者的旧字段（`deferredToolsMode`、`supportsToolReferences`）已从活动菜单隐藏并在保存时自动剥离。遗留的 `compat.sendSessionIdHeader` 提供带预览的 fail-closed 迁移。
+
+Pi 1.6.0 下，Provider、Model 和 Model Override 均可编辑以下 Compat 字段。清除字段可恢复继承。
+
+| 字段 | 使用场景 |
+| --- | --- |
+| `requiresNonNullAssistantContent` | Chat Completions 端点拒绝 `null` 时，让只含工具调用的 assistant 消息发送空字符串。 |
+| `requiresToolsWithToolHistory` | 当前已禁用工具，但 Chat Completions 代理在历史含工具调用时仍要求 `tools` 字段，可开启以发送 `tools: []`。 |
+| `promptCacheKeyMode` | 控制 OpenAI 兼容 Completions 和 Responses 请求的 `prompt_cache_key`：`auto` 使用 API 默认行为，`enabled` 在缓存启用且有 key 时发送，`disabled` 省略。 |
+| `supportsMessageThreads` | 开关 Anthropic message threads。Pi 对 `api.anthropic.com` 默认启用；网关确认转发 `thread` 字段后才应开启。 |
 
 Provider Compat 还提供 Pi 1.4.0 System One 分类器使用的 `imageInput`（`assets`、`images`、`state-image-urls`）和 `sendImageOptInHeader`。只应为已确认支持相应格式的服务设置；清除设置后由 Pi 使用默认值或自动检测。这些选项作用于 Provider 级，不在 Model 或 Model Override 级提供。
 
@@ -218,7 +227,7 @@ pi-model-config/
 
 | 对象 | 当前边界 |
 | --- | --- |
-| 原生模型字段与 Compat | 测试目标为 Pi 1.4.0；包含基于 Pi 1.1.0 适配的聊天配置面及 Pi 1.4.0 分类器图片设置，不保证未来版本字段不变 |
+| 原生模型字段与 Compat | 测试目标为 Pi 1.6.0，覆盖 Qwen Individual CN 模型继承及上述四个 Compat 字段；验证范围不含远程 Provider 服务 |
 | 模型元数据搜索 | 已在 Pi 1.4.0、1.5.0 的实际扩展加载器/命令路径验证；采用脚本驱动组件渲染，不代表全面适配 Pi 1.5.0，见[验证记录](docs/model-metadata-search.md) |
 | Subagent 编辑 | 文档对齐 pi-subagents 0.68.0；其他合法字段保留 |
 | 交互式配置 | 需要 Pi TUI；非 TUI 在读写模型配置前停止 |
@@ -228,7 +237,7 @@ pi-model-config/
 
 ## 开发
 
-当前 Pi 测试目标为 **1.4.0**，与本插件的包版本独立。项目跟进新的 Pi 发行版本时，测试依赖（包括 `@earendil-works/pi-tui`、`@earendil-works/pi-coding-agent` 以及直接使用的 `@earendil-works/pi-ai` 等 Pi 包）按该版本对应的上游依赖固定，并同步更新锁文件和相关宿主路径验证。测试依赖锁定不会改变用户的 Pi 运行环境，也不代表所有 Provider 或未来 Pi 版本都已验证。
+当前 Pi 测试目标为 **1.6.0**，与本插件的包版本独立。项目跟进新的 Pi 发行版本时，测试依赖（包括 `@earendil-works/pi-tui`、`@earendil-works/pi-coding-agent` 以及直接使用的 `@earendil-works/pi-ai` 等 Pi 包）按该版本对应的上游依赖固定，并同步更新锁文件和相关宿主路径验证。测试依赖锁定不会改变用户的 Pi 运行环境，也不代表所有 Provider 或未来 Pi 版本都已验证。
 
 ```bash
 npm ci

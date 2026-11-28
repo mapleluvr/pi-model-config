@@ -1,5 +1,5 @@
 import { cloneOwnJsonData } from "./own-keys.ts";
-import { CLASSIFIER_IMAGE_INPUTS, OAUTH_PROVIDER_TYPES } from "./types.ts";
+import { CLASSIFIER_IMAGE_INPUTS, OAUTH_PROVIDER_TYPES, PROMPT_CACHE_KEY_MODES } from "./types.ts";
 
 export interface ValidationIssue {
   path: string;
@@ -98,13 +98,18 @@ export const BUILT_IN_PROVIDERS_PI_1_1_0: ReadonlySet<string> = new Set([
   "zai-coding-cn",
 ]);
 
+export const BUILT_IN_PROVIDERS: ReadonlySet<string> = new Set([
+  ...BUILT_IN_PROVIDERS_PI_1_1_0,
+  "qwen-token-plan-individual-cn",
+]);
+
 /** Permissive set that temporarily recognizes legacy `azure-openai-responses` for migration readability. */
 export const BUILT_IN_PROVIDERS_PERMISSIVE: ReadonlySet<string> = new Set([
-  ...BUILT_IN_PROVIDERS_PI_1_1_0,
+  ...BUILT_IN_PROVIDERS,
   "azure-openai-responses",
 ]);
 
-const DEFAULT_OPTIONS: ValidationOptions = { builtInProviders: BUILT_IN_PROVIDERS_PI_1_1_0 };
+const DEFAULT_OPTIONS: ValidationOptions = { builtInProviders: BUILT_IN_PROVIDERS };
 const THINKING_LEVEL_KEYS = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
 const INPUT_TYPES = new Set(["text", "image"]);
 const THINKING_FORMATS = new Set([
@@ -119,6 +124,8 @@ const BOOLEAN_COMPAT_FIELDS = [
   "supportsFinishReason",
   "requiresToolResultName",
   "requiresAssistantAfterToolResult",
+  "requiresNonNullAssistantContent",
+  "requiresToolsWithToolHistory",
   "requiresThinkingAsText",
   "requiresReasoningContentOnAssistantMessages",
   "supportsStrictMode",
@@ -132,6 +139,7 @@ const BOOLEAN_COMPAT_FIELDS = [
   "supportsExplicitPromptCacheMode",
   "sendImageOptInHeader",
   "supportsEagerToolInputStreaming",
+  "supportsMessageThreads",
   "sendSessionAffinityHeaders",
   "supportsCacheControlOnTools",
   "forceAdaptiveThinking",
@@ -387,6 +395,13 @@ function validateCompat(value: unknown, path: string, issues: ValidationIssue[])
   }
 
   for (const key of BOOLEAN_COMPAT_FIELDS) validateBoolean(value, key, path, issues);
+
+  if (hasOwn(value, "promptCacheKeyMode")) {
+    const mode = getOwn(value, "promptCacheKeyMode");
+    if (!PROMPT_CACHE_KEY_MODES.some((choice) => choice === mode)) {
+      addIssue(issues, childPath(path, "promptCacheKeyMode"), `must be one of: ${PROMPT_CACHE_KEY_MODES.join(", ")}`);
+    }
+  }
 
   if (hasOwn(value, "imageInput")) {
     const imageInput = getOwn(value, "imageInput");

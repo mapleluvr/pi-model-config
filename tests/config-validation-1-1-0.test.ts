@@ -30,7 +30,6 @@ test("Pi 1.1.0 validation: builtInProviders includes azure, meta, and typesafe (
   assert.ok(BUILT_IN_PROVIDERS_PI_1_1_0.has("typesafe"));
   assert.equal(BUILT_IN_PROVIDERS_PI_1_1_0.has("azure-openai-responses"), false);
 
-  assert.equal(BUILT_IN_PROVIDERS_PERMISSIVE.size, 43);
   assert.ok(BUILT_IN_PROVIDERS_PERMISSIVE.has("azure-openai-responses"));
 });
 

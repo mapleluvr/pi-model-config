@@ -10,6 +10,7 @@ export type JsonValue =
   | { [key: string]: JsonValue };
 
 export const CLASSIFIER_IMAGE_INPUTS = ["assets", "images", "state-image-urls"] as const;
+export const PROMPT_CACHE_KEY_MODES = ["auto", "enabled", "disabled"] as const;
 
 export interface ModelsConfig {
   $schema?: string;
@@ -174,6 +175,8 @@ export interface CompatConfig {
   maxTokensField?: "max_completion_tokens" | "max_tokens";
   requiresToolResultName?: boolean;
   requiresAssistantAfterToolResult?: boolean;
+  requiresNonNullAssistantContent?: boolean;
+  requiresToolsWithToolHistory?: boolean;
   requiresThinkingAsText?: boolean;
   requiresReasoningContentOnAssistantMessages?: boolean;
   thinkingFormat?: "openai" | "openrouter" | "deepseek" | "together" | "baseten" | "zai" | "qwen" |
@@ -182,6 +185,7 @@ export interface CompatConfig {
   supportsStrictMode?: boolean;
   supportsOpenAIGrammarTools?: boolean;
   supportsLongCacheRetention?: boolean;
+  promptCacheKeyMode?: (typeof PROMPT_CACHE_KEY_MODES)[number];
   supportsTemperature?: boolean;
   zaiToolStream?: boolean;
   chatTemplateKwargs?: Record<string, unknown>;
@@ -208,6 +212,7 @@ export interface CompatConfig {
 
   // ── Anthropic compat (anthropic-messages) ──
   supportsEagerToolInputStreaming?: boolean;
+  supportsMessageThreads?: boolean;
   sendSessionAffinityHeaders?: boolean;
   supportsCacheControlOnTools?: boolean;
   forceAdaptiveThinking?: boolean;

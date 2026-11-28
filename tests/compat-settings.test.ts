@@ -72,7 +72,7 @@ test("declares every Pi 1.1.0 boolean, object, string, number, and thinking-form
   );
   assert.deepEqual(
     COMPAT_STRING_FIELDS.map((field) => field.key),
-    ["maxTokensField", "cacheControlFormat", "thinkingTokenBudgetField", "sessionAffinityFormat"],
+    ["maxTokensField", "cacheControlFormat", "thinkingTokenBudgetField", "sessionAffinityFormat", "promptCacheKeyMode"],
   );
   // Engine-read but schema-undeclared, so the literal list is pinned here rather than derived.
   assert.deepEqual(COMPAT_THINKING_FORMAT_FIELD.values, [

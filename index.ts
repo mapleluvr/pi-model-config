@@ -173,7 +173,7 @@ export async function runRecoveryDiagnostics(
       ctx.ui.notify("配置事务自动恢复完成", "info");
       return "ready";
     }
-    if (inspected.type === "busy" || inspected.type === "collision" || inspected.type === "unsupported" || inspected.type === "blocked") {
+    if (inspected.type !== "needs-choice") {
       notifyRecoveryDiagnostic(ctx, inspected.type);
       if (await retryOrCancel(ctx)) continue;
       return "cancelled";

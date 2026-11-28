@@ -9,7 +9,7 @@ import {
   type ModelIdentityRequest,
   type PayloadCollisionResolution,
 } from "./config-actions.ts";
-import { BUILT_IN_PROVIDERS_PI_1_1_0 } from "./config-validation.ts";
+import { BUILT_IN_PROVIDERS } from "./config-validation.ts";
 import { stripDeprecatedCompatKeys } from "./compat-settings.ts";
 import {
   collectNonNegativeRate,
@@ -915,7 +915,7 @@ export async function runModelEditor(
 }
 
 export function customProviderNeedsProviderApi(providerId: string, provider: Record<string, unknown>): boolean {
-  return !BUILT_IN_PROVIDERS_PI_1_1_0.has(providerId) && getOwnValue(provider, "api") === undefined;
+  return !BUILT_IN_PROVIDERS.has(providerId) && getOwnValue(provider, "api") === undefined;
 }
 
 export async function createModelAndOpen(

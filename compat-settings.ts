@@ -1,5 +1,5 @@
 import { cloneOwnJsonData, deleteOwnKey, getOwnValue, setOwnValue } from "./own-keys.ts";
-import { API_TYPE_IDS, CLASSIFIER_IMAGE_INPUTS } from "./types.ts";
+import { API_TYPE_IDS, CLASSIFIER_IMAGE_INPUTS, PROMPT_CACHE_KEY_MODES } from "./types.ts";
 
 export type CompatBooleanChoice = "default" | "false" | "true";
 
@@ -16,6 +16,8 @@ export const COMPAT_BOOLEAN_FIELDS = [
   { key: "supportsFinishReason", label: "supportsFinishReason (OpenAI)" },
   { key: "requiresToolResultName", label: "requiresToolResultName (OpenAI)" },
   { key: "requiresAssistantAfterToolResult", label: "requiresAssistantAfterToolResult (OpenAI)" },
+  { key: "requiresNonNullAssistantContent", label: "requiresNonNullAssistantContent (OpenAI)" },
+  { key: "requiresToolsWithToolHistory", label: "requiresToolsWithToolHistory (OpenAI)" },
   { key: "requiresThinkingAsText", label: "requiresThinkingAsText (OpenAI)" },
   { key: "requiresReasoningContentOnAssistantMessages", label: "requiresReasoningContentOnAssistantMessages (OpenAI)" },
   { key: "supportsStrictMode", label: "supportsStrictMode (OpenAI+Responses)" },
@@ -32,13 +34,14 @@ export const COMPAT_BOOLEAN_FIELDS = [
   { key: "supportsExplicitPromptCacheMode", label: "supportsExplicitPromptCacheMode (Responses)" },
   // Anthropic Messages
   { key: "supportsEagerToolInputStreaming", label: "supportsEagerToolInputStreaming (Anthropic)" },
+  { key: "supportsMessageThreads", label: "supportsMessageThreads (Anthropic)" },
   { key: "sendSessionAffinityHeaders", label: "sendSessionAffinityHeaders (OpenAI+Anthropic)" },
   { key: "supportsCacheControlOnTools", label: "supportsCacheControlOnTools (Anthropic)" },
   { key: "supportsTemperature", label: "supportsTemperature (Anthropic)" },
   { key: "forceAdaptiveThinking", label: "forceAdaptiveThinking (Anthropic)" },
   { key: "allowEmptySignature", label: "allowEmptySignature (Anthropic)" },
   { key: "supportsStrictTools", label: "supportsStrictTools (Anthropic)" },
-  { key: "supportsMidConvoEffort", label: "supportsMidConvoEffort (Anthropic)" },
+  { key: "supportsMidConvoEffort", label: "supportsMidConvoEffort (Anthropic+Responses+Codex Responses)" },
   { key: "supportsMidConvoToolChanges", label: "supportsMidConvoToolChanges (Anthropic)" },
 ] as const;
 
@@ -55,6 +58,7 @@ export const COMPAT_STRING_FIELDS = [
   { key: "cacheControlFormat", label: "cacheControlFormat (OpenAI)", values: ["anthropic"] },
   { key: "thinkingTokenBudgetField", label: "thinkingTokenBudgetField (OpenAI)", values: ["thinking_token_budget", "thinking_budget", "thinking_budget_tokens"] },
   { key: "sessionAffinityFormat", label: "sessionAffinityFormat (OpenAI+Responses；OpenAI 系需 sendSessionAffinityHeaders=true 才生效)", values: ["openai", "openai-nosession", "openrouter"] },
+  { key: "promptCacheKeyMode", label: "promptCacheKeyMode (OpenAI+Responses)", values: PROMPT_CACHE_KEY_MODES },
 ] as const;
 
 /** Free-form JSON object compat fields. */
