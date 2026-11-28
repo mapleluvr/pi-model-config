@@ -29,7 +29,7 @@ import {
   type DraftEditorResult,
 } from "./field-editors.ts";
 import { deepCloneJson } from "./model-fields.ts";
-import { buildModelMetadataPatch, loadModelMetadataCatalog, MODEL_METADATA_FIELDS } from "./model-metadata.ts";
+import { buildModelMetadataPatch, deriveInitialMetadataQuery, loadModelMetadataCatalog, MODEL_METADATA_FIELDS } from "./model-metadata.ts";
 import { confirmModelMetadata } from "./model-metadata-preview.ts";
 import { getOwnValue, hasOwnKey, setOwnValue, deleteOwnKey } from "./own-keys.ts";
 import { lookupModelPayload } from "./payload-config.ts";
@@ -578,35 +578,50 @@ async function applyModelMetadata(
     description: `${entry.api} · context ${entry.model.contextWindow ?? "?"} · output ${entry.model.maxTokens ?? "?"}`,
     searchText: entry.model.id,
   }));
-  const selected = await search(ctx, "搜索模型元数据 · pi.dev", options, {
-    initialQuery: model.id,
-    searchTextOnly: true,
-    maxVisible: 12,
-    hint: "按 Model ID 模糊搜索，选择 Provider 版本；Enter 预览覆盖，Esc 返回",
-  });
-  if (selected === undefined) return false;
-  const source = entries.find(entry => JSON.stringify([entry.provider, entry.model.id]) === selected);
-  if (!source) return false;
-  const { patch, fieldBaselines, changes } = buildModelMetadataPatch(model, source.model);
-  if (changes.length === 0) {
-    ctx.ui.notify("模型元数据已与所选来源一致", "info");
-    return false;
+  const initialQuery = deriveInitialMetadataQuery(model.id, entries);
+  let query = initialQuery;
+  let selectedValue: string | undefined;
+  while (true) {
+    const selected = await search(ctx, "搜索模型元数据 · pi.dev", options, {
+      initialQuery: query,
+      initialValue: selectedValue,
+      onClose: state => { query = state.query; selectedValue = state.selectedValue; },
+      description: `目标 Model ID：${model.id}${initialQuery !== model.id
+        ? "\n初始搜索词已简化，可继续编辑" : ""}`,
+      searchTextOnly: true,
+      maxVisible: 12,
+      hint: kb => {
+        const clear = kb.getKeys("tui.editor.deleteToLineStart").join("/");
+        const confirm = kb.getKeys("tui.select.confirm").join("/");
+        const cancel = kb.getKeys("tui.select.cancel").join("/");
+        return `输入/退格修改${clear ? ` · 行尾 ${clear} 清空` : ""}\n↑↓ 选择 · ${confirm} 预览 · ${cancel} 返回`;
+      },
+      emptyMessage: "无匹配模型，可修改搜索词或清空后重搜",
+    });
+    if (selected === undefined) return false;
+    const source = entries.find(entry => JSON.stringify([entry.provider, entry.model.id]) === selected);
+    if (!source) return false;
+    const { patch, fieldBaselines, changes } = buildModelMetadataPatch(model, source.model);
+    if (changes.length === 0) {
+      ctx.ui.notify("模型元数据已与所选来源一致", "info");
+      return false;
+    }
+    const description = [
+      `来源: ${source.provider}/${source.model.id}`,
+      `目标: ${providerId}/${model.id}`,
+      `来源 API: ${source.api}；目标 API: ${targetApi ?? "继承/未知"}`,
+      ...(source.api !== targetApi ? ["注意：来源与目标 API 不同或目标未知，Compat/Thinking/采样设置可能不适用。"] : []),
+      "只覆盖元数据；保留目标 ID、Provider、API、地址、Headers 和私有 Payload。",
+      "来源缺省的元数据字段将清除；价格与兼容能力仍需按实际端点核对。Cost 单位：USD / 百万 token。",
+      ...changes,
+    ].join("\n");
+    if (!await confirmModelMetadata(ctx, description)) continue;
+    const first = await actions.patchModel(providerId, model.id, patch, { fieldBaselines });
+    const result = await completeSimpleAction(ctx, actions, first, (resolution) => (
+      actions.patchModel(providerId, model.id, patch, { fieldBaselines, ...resolution })
+    ));
+    return didSave(ctx, result);
   }
-  const description = [
-    `来源: ${source.provider}/${source.model.id}`,
-    `目标: ${providerId}/${model.id}`,
-    `来源 API: ${source.api}；目标 API: ${targetApi ?? "继承/未知"}`,
-    ...(source.api !== targetApi ? ["注意：来源与目标 API 不同或目标未知，Compat/Thinking/采样设置可能不适用。"] : []),
-    "只覆盖元数据；保留目标 ID、Provider、API、地址、Headers 和私有 Payload。",
-    "来源缺省的元数据字段将清除；价格与兼容能力仍需按实际端点核对。Cost 单位：USD / 百万 token。",
-    ...changes,
-  ].join("\n");
-  if (!await confirmModelMetadata(ctx, description)) return false;
-  const first = await actions.patchModel(providerId, model.id, patch, { fieldBaselines });
-  const result = await completeSimpleAction(ctx, actions, first, (resolution) => (
-    actions.patchModel(providerId, model.id, patch, { fieldBaselines, ...resolution })
-  ));
-  return didSave(ctx, result);
 }
 
 function defaultModel(modelId: string): ModelConfig {

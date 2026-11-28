@@ -6,9 +6,20 @@
 
 `/model-config → 管理 Providers → 编辑 Provider → 管理 Models → 编辑 Model → 操作 → 搜索模型元数据`。
 
-打开后，以目标 Model ID 预填 query，只对官方 model ID 做 fuzzy search；名称和 Provider 标签不参与匹配。Azure、OpenAI、Amazon Bedrock 等来源的同款模型各自保留为可选条目，不自动匹配或自动应用。修改 query 只在已下载目录中筛选。
+打开后显示目标 Model ID，以可编辑的 query 搜索官方 Model ID；名称和 Provider 标签不参与匹配。同款模型在不同 Provider 下各自保留为候选，用户选择来源后预览并确认应用。修改 query 只在已下载目录中筛选。
 
-选择条目后，完整显示来源、目标、API 差异和字段旧值/新值，支持上下滚动及 PgUp/PgDn。按 Enter 执行，Esc 返回。价格单位是 USD / 百万 token。
+初始 query 的生成顺序：
+
+1. 原始 ID 已有 fuzzy search 结果时保留原词。
+2. 零命中时，先尝试按 `/` 逐层移除路径前缀，优先保留更多路径段。
+3. 再尝试仅移除原词末尾的一个 effort 标记，最后尝试路径前缀与 effort 标记的组合。effort 限于 `minimal/low/medium/high/xhigh/max`，支持 `-` 或 `:` 分隔，大小写不敏感。
+4. 每个简化候选必须与目录中的完整 ID 严格一致才采用；无合格候选则保留原词。`pro`、`mini`、`fast`、`thinking`、日期等后缀保持原样。
+
+例如 `models/gemini-4-neon-high` 可以建议为 `gemini-4-neon`。建议只在进入搜索时生成一次，用户之后输入的词即使零命中也保持原样。真实 Model ID 与 thinking 配置由现有配置及最终确认的元数据决定；搜索词不持久化。
+
+预填后光标在末尾，直接退格、删词或追加文字即可编辑；默认按键下，在行尾按 `Ctrl+U` 清空。界面按宿主 keybindings 展示清空、预览和返回提示。零命中时提示修改或清空重搜。
+
+选择条目后，完整显示来源、目标、API 差异和字段旧值/新值，支持上下滚动及 PgUp/PgDn。按 Enter 执行，Esc 返回搜索列表并保留搜索词、选中项和列表位置，可以继续选择其他来源；列表内 Esc 返回编辑器。取消预览复用同一份目录，不追加请求。价格单位是 USD / 百万 token。
 
 覆盖集合：`name`、`reasoning`、`input`、`contextWindow`、`maxTokens`、`cost`（含 tiers）、`thinkingLevelMap`、`inputLimits`、`promptCache`、`samplingParams`、`samplingParamsByThinkingLevel`、`compat`。嵌套对象整体替换，来源缺省的集合内字段从模型配置清除；这可能恢复 Provider/宿主的继承行为，不代表有效值为零或 false。
 
@@ -22,7 +33,14 @@
 
 条目按模型配置白名单投影，身份需与所在 Provider/ID 一致，通过本仓配置校验后才可选择。不会把目录中的连接字段、Headers 或未知扩展字段导入。当前版本没有持久化目录缓存、离线模板回退或按键触发的网络请求。
 
-## 验证结果
+## 本次搜索交互验证
+
+- 干净 `npm ci` 成功；Pi coding-agent、tui、ai 实际解析为 1.6.0，与目标发行版上游依赖一致。
+- `npm test`：398 项通过；`npm run check` 和 `git diff --check` 通过。覆盖初始词规则、保留实际型号/日期、自定义按键与 Unicode 编辑、零结果改词、连续取消预览、列表位置恢复、单次目录请求及确认写回边界。
+- 扩展加载器探针：Pi 1.6.0 分别运行 `gpt6-astra` 和 `models/gemini-4-neon-high` 两条路径；本机 Pi 1.7.0 补测后一条路径。每条路径均验证取消和确认，包含实际目录、生产命令/组件、追加/退格/清空、40/100 列渲染、返回列表、最终写回和私有 Payload 保留。
+- 默认测试目标保持 Pi 1.6.0；Pi 1.7.0 仅完成上述功能路径的局部验证。探针使用合成配置及脚本按键，未覆盖桌面终端外观与真实模型请求。
+
+## 首次功能交付的历史验证结果
 
 - `npm test`：382 项通过。包括 ID-only 模糊搜索、Provider 候选区分、初始 query、完整预览与窄宽终端、取消、网络失败、无变化、非法目录、响应体上限、元数据冲突和无关字段并发修改。
 - `npm run check`、`git diff --check`、npm 打包内容 allowlist：通过；新增 runtime 模块会包含在发布包，探针和测试不会。
@@ -37,6 +55,7 @@
 
 ```powershell
 node docs/research/pi-dev-model-cards/editor-probe.mjs node_modules/@earendil-works/pi-coding-agent
+node docs/research/pi-dev-model-cards/editor-probe.mjs node_modules/@earendil-works/pi-coding-agent models/gemini-4-neon-high
 ```
 
 也可把最后一个参数换成另一个已安装 Pi 的 coding-agent 包目录。探针依赖当次官方目录仍含所选示例；目录变动会使断言失败，不会改用别的模型继续通过。

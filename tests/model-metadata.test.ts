@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { VERSION } from "@earendil-works/pi-coding-agent";
-import { loadModelMetadataCatalog, normalizeModelMetadataCatalog, buildModelMetadataPatch } from "../model-metadata.ts";
+import { deriveInitialMetadataQuery, loadModelMetadataCatalog, normalizeModelMetadataCatalog, buildModelMetadataPatch } from "../model-metadata.ts";
 
 const model = {
   id: "gpt-6-astra", name: "GPT-6 Astra", type: "chat", provider: "openai",
@@ -11,6 +11,40 @@ const model = {
   thinkingLevelMap: { low: null, high: "high" },
 };
 const body = JSON.stringify({ openai: { [model.id]: model } });
+
+test("initial search suggestions use bounded transformations backed by complete catalog IDs", () => {
+  const derive = deriveInitialMetadataQuery;
+  const ids = ["gemini-4-neon", "gemini-2.5-pro", "openai/gpt-5.4", "gpt-5.4", "gpt-6-astra"];
+  const entries = ids.map(id => ({ provider: "catalog", api: model.api, model: { id } }));
+  for (const [input, expected] of [
+    ["models/gemini-4-neon-high", "gemini-4-neon"],
+    ["gemini-4-neon-high", "gemini-4-neon"],
+    ["models/gemini-2.5-pro", "gemini-2.5-pro"],
+    ["openai/gpt-5.4:high", "openai/gpt-5.4"],
+    ["gateway/openai/gpt-5.4:high", "openai/gpt-5.4"],
+    ["gpt6-astra", "gpt6-astra"],
+    ["gemini-4-neon-pro", "gemini-4-neon-pro"],
+    ["gemini-4-neon-mini", "gemini-4-neon-mini"],
+    ["gemini-4-neon-fast", "gemini-4-neon-fast"],
+    ["gemini-4-neon-thinking", "gemini-4-neon-thinking"],
+    ["gemini-4-neon-20260101", "gemini-4-neon-20260101"],
+    ["gemini-4-neon-high-max", "gemini-4-neon-high-max"],
+    ["private/unknown", "private/unknown"],
+    ["models/gpt6-astra", "models/gpt6-astra"],
+  ]) assert.equal(derive(input, entries), expected, input);
+  for (const effort of ["minimal", "low", "medium", "high", "xhigh", "max"]) {
+    for (const separator of ["-", ":"]) {
+      assert.equal(derive(`models/gemini-4-neon${separator}${effort}`, entries), "gemini-4-neon");
+    }
+  }
+  const exactVariant = { ...entries[0]!, model: { id: "models/gemini-4-neon-high" } };
+  assert.equal(derive(exactVariant.model.id, [...entries, exactVariant]), exactVariant.model.id);
+  assert.equal(derive("models/gemini-4-neon-high", []), "models/gemini-4-neon-high");
+  // A fuzzy-only hit cannot authorize an automatic suggestion.
+  assert.equal(derive("models/gemini-4-neon-high", [
+    { ...entries[0]!, model: { id: "gemini-4-neon-fast" } },
+  ]), "models/gemini-4-neon-high");
+});
 
 test("catalog projection keeps provider variants, zero/false/null-map values and rejects invalid/non-chat entries", () => {
   const entries = normalizeModelMetadataCatalog({

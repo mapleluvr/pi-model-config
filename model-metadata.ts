@@ -1,4 +1,5 @@
 import { VERSION } from "@earendil-works/pi-coding-agent";
+import { fuzzyFilter } from "@earendil-works/pi-tui";
 import { validateModelsCandidate } from "./config-validation.ts";
 import { deepCloneJson, deepEqualJson, type ConfigPatch } from "./model-fields.ts";
 import { getOwnValue, hasOwnKey, setOwnValue } from "./own-keys.ts";
@@ -14,6 +15,25 @@ export interface ModelMetadataEntry {
   provider: string;
   api: string;
   model: ModelConfig;
+}
+
+/** Suggest once on opening; every transformed query needs an exact catalog ID. */
+export function deriveInitialMetadataQuery(modelId: string, entries: ModelMetadataEntry[]): string {
+  if (fuzzyFilter(entries, modelId.trim(), entry => entry.model.id).length > 0) return modelId;
+  const ids = new Set(entries.map(entry => entry.model.id));
+  const tails: string[] = [];
+  for (let index = modelId.indexOf("/"); index >= 0; index = modelId.indexOf("/", index + 1)) {
+    const tail = modelId.slice(index + 1);
+    if (tail) tails.push(tail);
+  }
+  // Prefer removing only routing prefixes, preserving actual model variants.
+  for (const tail of tails) if (ids.has(tail)) return tail;
+  // Remove at most one terminal effort marker; preserve model tiers and versions.
+  for (const candidate of [modelId, ...tails]) {
+    const base = candidate.replace(/[-:](minimal|low|medium|high|xhigh|max)$/i, "");
+    if (base && base !== candidate && ids.has(base)) return base;
+  }
+  return modelId;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

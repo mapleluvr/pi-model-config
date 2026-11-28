@@ -114,7 +114,7 @@ cp -r pi-model-config .pi/extensions/model-config
 
 `false` 和 `0` 会按字面显示。缺失值根据字段语义显示 inherited 或 not set。API 密钥字面值会被遮罩，也不会预填到输入框。替换密钥时会先提示 Pi 原生输入在输入期间可见，然后打开空输入框。
 
-`搜索模型元数据` 会向 `https://pi.dev/api/models` 发起一次不带凭据、按当前运行 Pi 版本限定的请求。列表只按 Model ID 做 fuzzy search；同一 ID 在不同 Provider 下会保留为独立候选，例如 Azure 与 OpenAI。选择后进入可滚动的完整字段预览，按 Enter 应用、按 Esc 取消。写回只替换模型元数据字段（名称、能力/限制、价格、Thinking/采样参数和 Compat）；所选目录条目缺少的字段会被清除。目标 Provider、Model ID、API、Base URL、认证、Headers、未知字段和私有 Payload 均保留。预览会提示协议不一致，因为官方目录元数据不能证明用户实际端点可用。网络或校验失败时模型不变。
+`搜索模型元数据` 会向 `https://pi.dev/api/models` 发起一次不带凭据、按当前运行 Pi 版本限定的请求。列表只按 Model ID 做 fuzzy search；同一 ID 在不同 Provider 下会保留为独立候选，例如 Azure 与 OpenAI。打开时会预填可编辑的搜索词，光标位于末尾。原始 ID 零命中时，仅尝试移除路径前缀及末尾 effort 标记（`minimal/low/medium/high/xhigh/max`，以 `-` 或 `:` 分隔），且简化结果必须是目录中实际存在的完整 ID。例如 `models/gemini-4-neon-high` 可建议为 `gemini-4-neon`；`pro`、`mini`、`thinking`、日期等后缀保留。用户改词后立即本地筛选；默认在行尾按 `Ctrl+U` 可清空重搜。界面始终显示目标 Model ID，建议只影响本次搜索词。选择后进入可滚动的完整字段预览，按 Enter 应用；按 Esc 回到搜索列表，保留搜索词、选中项和列表位置，再在列表按 Esc 返回编辑器。写回只替换模型元数据字段（名称、能力/限制、价格、Thinking/采样参数和 Compat）；所选目录条目缺少的字段会被清除。目标 Provider、Model ID、API、Base URL、认证、Headers、未知字段和私有 Payload 均保留。预览会提示协议不一致，因为官方目录元数据不能证明用户实际端点可用。网络或校验失败时模型不变。
 
 ## 端点发现
 
@@ -228,7 +228,7 @@ pi-model-config/
 | 对象 | 当前边界 |
 | --- | --- |
 | 原生模型字段与 Compat | 测试目标为 Pi 1.6.0，覆盖 Qwen Individual CN 模型继承及上述四个 Compat 字段；验证范围不含远程 Provider 服务 |
-| 模型元数据搜索 | 已在 Pi 1.4.0、1.5.0 的实际扩展加载器/命令路径验证；采用脚本驱动组件渲染，不代表全面适配 Pi 1.5.0，见[验证记录](docs/model-metadata-search.md) |
+| 模型元数据搜索 | 当前交互已用 Pi 1.6.0 实际扩展加载器/命令验证，并在本机 Pi 1.7.0 补测 Gemini 别名路径；采用脚本驱动组件渲染，1.7.0 仅代表该局部路径，见[验证记录](docs/model-metadata-search.md) |
 | Subagent 编辑 | 文档对齐 pi-subagents 0.68.0；其他合法字段保留 |
 | 交互式配置 | 需要 Pi TUI；非 TUI 在读写模型配置前停止 |
 | 原生配置文件 | 接受 JSONC；成功保存后规范化为 JSON |

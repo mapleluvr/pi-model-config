@@ -9,9 +9,17 @@ export interface SearchableSelectOption {
   searchText?: string;
 }
 
+export interface SearchableSelectState {
+  query: string;
+  selectedValue?: string;
+}
+
 export interface SearchableSelectConfig {
+  description?: string;
+  /** Called before closing so callers can resume the same filtered list. */
+  onClose?: (state: SearchableSelectState) => void;
   maxVisible?: number;
-  hint?: string;
+  hint?: string | ((keybindings: KeybindingsManager) => string);
   emptyMessage?: string;
   initialValue?: string;
   initialQuery?: string;
@@ -84,6 +92,8 @@ class SearchableSelectComponent implements Component, Focusable {
   private selectedIndex = 0;
   private readonly maxVisible: number;
   private readonly title: string;
+  private readonly description: string;
+  private readonly onClose?: SearchableSelectConfig["onClose"];
   private readonly hint: string;
   private readonly emptyMessage: string;
   private readonly searchTextOnly: boolean;
@@ -112,13 +122,19 @@ class SearchableSelectComponent implements Component, Focusable {
     this.title = title;
     this.options = options;
     this.searchTextOnly = config.searchTextOnly ?? false;
-    this.searchInput.setValue(config.initialQuery ?? "");
+    // Public paste input places the cursor at the end, independently of remapped keys.
+    // Strip controls first so initial text cannot terminate the paste or execute input.
+    const initialQuery = (config.initialQuery ?? "").replace(/[\x00-\x1f\x7f-\x9f]/g, "");
+    if (initialQuery) this.searchInput.handleInput(`\x1b[200~${initialQuery}\x1b[201~`);
+    this.description = config.description ?? "";
+    this.onClose = config.onClose;
     this.filteredOptions = filterSearchableOptions(options, this.searchInput.getValue(), config);
     this.theme = theme;
     this.keybindings = keybindings;
     this.done = done;
     this.maxVisible = config.maxVisible ?? 10;
-    this.hint = config.hint ?? "输入关键字过滤，↑/↓ 选择，Enter 确认，Esc 返回";
+    this.hint = (typeof config.hint === "function" ? config.hint(keybindings) : config.hint)
+      ?? "输入关键字过滤，↑/↓ 选择，Enter 确认，Esc 返回";
     this.emptyMessage = config.emptyMessage ?? "无匹配选项";
 
     const initialIndex = config.initialValue
@@ -145,7 +161,12 @@ class SearchableSelectComponent implements Component, Focusable {
 
     lines.push(border);
     lines.push(this.line(this.theme.fg("accent", this.title), safeWidth));
-    lines.push(this.line(this.theme.fg("muted", this.hint), safeWidth));
+    for (const line of this.description ? this.description.split("\n") : []) {
+      lines.push(this.line(this.theme.fg("muted", line), safeWidth));
+    }
+    for (const line of this.hint.split("\n")) {
+      lines.push(this.line(this.theme.fg("muted", line), safeWidth));
+    }
     lines.push(this.line(
       this.theme.fg("muted", `搜索 (${this.filteredOptions.length}/${this.options.length})${query ? `: ${query}` : ""}`),
       safeWidth,
@@ -195,7 +216,7 @@ class SearchableSelectComponent implements Component, Focusable {
     }
 
     if (this.keybindings.matches(data, "tui.select.cancel")) {
-      this.done(undefined);
+      this.finish(undefined);
       return;
     }
 
@@ -235,9 +256,17 @@ class SearchableSelectComponent implements Component, Focusable {
     this.selectedIndex = next;
   }
 
+  private finish(result: string | undefined): void {
+    this.onClose?.({
+      query: this.searchInput.getValue(),
+      selectedValue: this.filteredOptions[this.selectedIndex]?.value,
+    });
+    this.done(result);
+  }
+
   private selectCurrent(): void {
     const option = this.filteredOptions[this.selectedIndex];
-    if (option) this.done(option.value);
+    if (option) this.finish(option.value);
   }
 }
 

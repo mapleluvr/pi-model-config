@@ -29,7 +29,11 @@ try {
   const bindings = new KeybindingsManager();
   const modelsPath = join(scratch, "models.json");
   const payloadPath = join(scratch, "model-config-payloads.json");
-  const targetId = "gpt6-astra";
+  const targetId = process.argv[3] ?? "gpt6-astra";
+  const isGemini = targetId === "models/gemini-4-neon-high";
+  const sourceProvider = isGemini ? "google" : "openai";
+  const sourceId = isGemini ? "gemini-4-neon" : "gpt-6-astra";
+  const initialQuery = isGemini ? sourceId : targetId;
   const providerId = "metadata-probe";
   const native = { providers: { [providerId]: {
     api: "openai-completions", baseUrl: "https://synthetic.invalid/v1", apiKey: "synthetic-never-sent",
@@ -61,6 +65,8 @@ try {
     let step = 0;
     let menuCount = 0;
     let applied = false;
+    let pickerView;
+    const requestsBefore = requests.length;
     const messages = [];
     const ctx = {
       mode: "tui", cwd: scratch,
@@ -97,28 +103,42 @@ try {
             send(enter);
           } else if (current === 4) {
             assert.match(opening, /搜索模型元数据 · pi.dev/, JSON.stringify({ opening, messages }));
-            assert.match(opening, /gpt6-astra/);
+            assert.ok(opening.includes(`: ${initialQuery}`));
+            send("x");
+            assert.ok(render().includes(`: ${initialQuery}x`));
+            send("\x7f");
+            assert.ok(render().includes(`: ${initialQuery}`));
+            send("\x15");
+            send(isGemini ? "neon" : "gpt6 astra");
             let observed = "";
             for (let index = 0; index < 60; index++) { observed += render(); send(down); }
-            for (const provider of ["azure", "openai", "amazon-bedrock"]) assert.ok(observed.includes(`${provider} · `));
+            for (const provider of isGemini ? ["google", "google-vertex"] : ["azure", "openai", "amazon-bedrock"]) {
+              assert.ok(observed.includes(`${provider} · `));
+            }
             let found = false;
             for (let index = 0; index < 60; index++) {
-              if (/→ openai · gpt-6-astra\s/.test(render())) { found = true; break; }
+              if (render().split("\n").some(line => line.startsWith(`→ ${sourceProvider} · ${sourceId}  `))) { found = true; break; }
               send(down);
             }
-            assert.ok(found, "choose the exact OpenAI variant rather than a similarly named Provider");
+            assert.ok(found, "choose the exact provider/model variant");
+            pickerView = [render(40), render(100)];
             send(enter);
-          } else if (current === 5) {
+          } else if (current === 6) {
+            assert.deepEqual([render(40), render(100)], pickerView);
+            assert.equal(await readFile(modelsPath, "utf8"), originalNative);
+            assert.equal(await readFile(payloadPath, "utf8"), payload);
+            send(accept ? enter : cancel);
+          } else if (current === 5 || (accept && current === 7)) {
             let observed = "";
             for (const width of [40, 100]) {
               for (let index = 0; index < 80; index++) { observed += render(width); send(index < 40 ? down : up); }
             }
-            assert.match(observed, /来源: openai\/gpt-6-astra/);
+            assert.ok(observed.includes(`来源: ${sourceProvider}/${sourceId}`));
             assert.match(observed, /contextWindow/);
             assert.match(observed, /Cost/);
-            send(accept ? enter : cancel);
-            applied = accept;
-          } else if (current <= 9) send(cancel);
+            send(current === 5 ? cancel : enter);
+            applied = current !== 5;
+          } else if (current <= (accept ? 11 : 10)) send(cancel);
           else assert.fail(`unexpected custom screen ${current}`);
           assert.ok(finished, `screen ${current} did not finish`);
           screens.push({ accept, step: current, title: opening.split("\n").slice(0, 2).join(" / ") });
@@ -127,7 +147,8 @@ try {
       },
     };
     await command.handler("", ctx);
-    assert.equal(step, 10, "the command must navigate back through the same editor path");
+    assert.equal(step, accept ? 12 : 11, "preview cancellation resumes the picker before returning through the editors");
+    assert.equal(requests.length - requestsBefore, 1);
     assert.equal(applied, accept);
     const storedPayload = await readFile(payloadPath, "utf8");
     assert.deepEqual(JSON.parse(storedPayload), JSON.parse(payload));
@@ -139,7 +160,7 @@ try {
     else {
       const stored = JSON.parse(storedBytes);
       const target = stored.providers[providerId].models[0];
-      const reference = catalogBody.openai["gpt-6-astra"];
+      const reference = catalogBody[sourceProvider][sourceId];
       assert.equal(target.id, targetId);
       for (const key of ["name", "reasoning", "input", "contextWindow", "maxTokens", "cost", "compat", "thinkingLevelMap"]) {
         assert.deepEqual(target[key], reference[key]);
@@ -153,7 +174,8 @@ try {
       assert.ok(messages.some(item => item.message.includes("保存")));
     }
   }
-  console.log(JSON.stringify({ host: VERSION, extensionLoaded: true, requestUrls: requests,
+  console.log(JSON.stringify({ host: VERSION, targetId, extensionLoaded: true, requestUrls: requests,
+    editablePrefill: true, resumedSearchAfterPreview: true,
     cancelledWithoutWrites: true, metadataAppliedToAlias: true, privatePayloadValuesUnchanged: true,
     driver: "real command, real custom TUI components, synthetic key input; no desktop rendering", screens }, null, 2));
 } finally {

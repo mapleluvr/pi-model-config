@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { getKeybindings, KeybindingsManager, setKeybindings, TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
 
 import {
   filterSearchableOptions,
@@ -97,6 +97,40 @@ test("the real picker starts with the model ID query, renders provider variants,
     { value: "openai", label: "OpenAI · gpt-6-astra", searchText: "gpt-6-astra" },
   ], { initialQuery: "gpt-6-astra", searchTextOnly: true });
   assert.equal(selected, "openai");
+});
+
+for (const [label, key, expected] of [
+  ["backspace", "\x7f", "models/gemini-4-neon-hig"],
+  ["delete word", "\x17", "models/gemini-4-neon-"],
+  ["clear from end", "\x15", ""],
+  ["append", "x", "models/gemini-4-neon-highx"],
+]) {
+  test(`prefilled query immediately supports ${label}`, async () => {
+    await searchableSelect({ ui: { custom: async (factory: any) => {
+      const component = factory({}, { fg: (_color: string, text: string) => text }, getKeybindings(), () => {});
+      component.handleInput(key);
+      const heading = component.render(120).find((line: string) => line.startsWith("搜索 ("));
+      assert.equal(heading, `搜索 (${expected ? "0" : "1"}/1)${expected ? `: ${expected}` : ""}`);
+    } } } as any, "Metadata", [{ value: "other" }], { initialQuery: "models/gemini-4-neon-high" });
+  });
+}
+
+test("prefill treats text literally with remapped keys and leaves Unicode editing at the end", async () => {
+  const previous = getKeybindings();
+  setKeybindings(new KeybindingsManager(TUI_KEYBINDINGS, {
+    "tui.editor.cursorLineEnd": [], "tui.select.cancel": "q",
+  }));
+  try {
+    for (const initialQuery of ["q", "模型/版本"]) {
+      await searchableSelect({ ui: { custom: async (factory: any) => {
+        const component = factory({}, { fg: (_color: string, text: string) => text }, getKeybindings(), () => {});
+        assert.ok(component.render(80).some((line: string) => line.endsWith(`: ${initialQuery}`)));
+        component.handleInput("\x7f");
+        const expected = initialQuery.slice(0, -1);
+        assert.ok(component.render(80).includes(`搜索 (${expected ? "0" : "1"}/1)${expected ? `: ${expected}` : ""}`));
+      } } } as any, "Metadata", [{ value: "other" }], { initialQuery });
+    }
+  } finally { setKeybindings(previous); }
 });
 
 test("centers the selected item inside a bounded visible window", () => {
