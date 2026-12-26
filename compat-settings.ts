@@ -1,5 +1,5 @@
 import { cloneOwnJsonData, deleteOwnKey, getOwnValue, setOwnValue } from "./own-keys.ts";
-import { API_TYPE_IDS, CLASSIFIER_IMAGE_INPUTS, PROMPT_CACHE_KEY_MODES } from "./types.ts";
+import { API_TYPE_IDS, CLASSIFIER_IMAGE_INPUTS, PROMPT_CACHE_KEY_MODES, RESPONSES_WS_API } from "./types.ts";
 
 export type CompatBooleanChoice = "default" | "false" | "true";
 
@@ -157,8 +157,8 @@ export interface LegacySessionAffinityPlan {
 
 export const LEGACY_SESSION_AFFINITY_KEY = "sendSessionIdHeader";
 
-/** Only these two APIs read session affinity; the other Responses variants and pi-messages do not. */
-const OPENAI_AFFINITY_APIS = new Set(["openai-completions", "openai-responses"]);
+/** The WebSocket adapter shares the OpenAI Responses header builder. */
+const OPENAI_AFFINITY_APIS = new Set(["openai-completions", "openai-responses", RESPONSES_WS_API]);
 
 export function planLegacySessionAffinityMigration(
   compat: Record<string, unknown>,

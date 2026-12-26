@@ -22,7 +22,7 @@
 
 ---
 
-Pi Model Config 1.2.2 提供 `/model-config`，用于按字段管理原生 Provider、Model、私有请求 Payload 和 Subagent overrides。插件不会动态注册 Provider；`models.json` 加载和 ModelRegistry 刷新仍由 Pi 负责。
+Pi Model Config 1.2.2 提供 `/model-config`，用于按字段管理原生 Provider、Model、私有请求 Payload 和 Subagent overrides。Pi 负责加载 `models.json` 和刷新 ModelRegistry。插件另提供可选的 `oai-responses-ws` API，供自定义 Provider 共用。
 
 ## 当前功能
 
@@ -64,6 +64,42 @@ cp -r pi-model-config .pi/extensions/model-config
 ```
 
 主菜单包含 Provider 和 Model 配置、行为保持不变的 Subagent 配置、事务诊断与恢复，以及使用提示。修改模型后关闭并重新打开 Pi 的 `/model` selector，让 Pi 重新读取 `models.json`。
+
+### 为自定义 Provider 启用 WebSocket
+
+网关需要支持 OpenAI Responses WebSocket 协议。在 `/model-config` → 管理 Providers 中，创建 Provider 时选择 `oai-responses-ws`，或在已有 Provider 的 General → API 类型中切换。只想试一个模型时，在 Model 的 Endpoint → API 类型中设置同一值。保存后重新打开 `/model` 并选择该模型。
+
+等价的 `models.json` 配置如下。Base URL 填 API 根地址，保留版本路径，Pi 会追加 `/responses`。
+
+```json
+{
+  "providers": {
+    "my-gateway": {
+      "api": "oai-responses-ws",
+      "baseUrl": "https://gateway.example.com/v1",
+      "apiKey": "$GATEWAY_API_KEY",
+      "models": [{ "id": "my-model" }]
+    }
+  }
+}
+```
+
+Pi 从 `settings.json` 读取 `transport`。上例的 WebSocket 地址为 `wss://gateway.example.com/v1/responses`。
+
+| transport | 发送方式 |
+| --- | --- |
+| `sse` | 直接使用 HTTP SSE（Server-Sent Events） |
+| `websocket` | 复用连接，每轮发送完整输入 |
+| `websocket-cached` | 首轮全量，后续匹配时发送 `previous_response_id` 和新增输入 |
+| `auto` 或未设置 | 优先使用与 `websocket-cached` 相同的增量机制 |
+
+例如工具执行完毕，增量请求通常只需发送 `function_call_output`。这减少的是上传量，计费与 Prompt Cache 命中由服务端决定。
+
+- 连接复用要求同一会话、Provider、模型、地址和请求头。并发请求独立建连，空闲 5 分钟或连接达到 45 分钟后停止复用。
+- 只有上轮输入和助手回复与本轮前缀匹配、请求参数一致（允许 `max_output_tokens` 变化）时才用增量。历史编辑、上下文压缩或重连后恢复全量。显式设置的 `previous_response_id` 由调用方管理。
+- 首个事件报告 `previous_response_not_found` 时，插件新建连接并用完整输入重试一次。
+- 认证、Headers、Compat、工具和私有 Payload 沿用 OpenAI Responses 处理。WebSocket 帧会移除 HTTP 专用的 `stream`、`stream_options`、`background`、`background_options` 字段。
+- 网关不支持升级或首个事件前连接中断时，插件通过 SSE 发送完整请求，同一会话和路由后续沿用 SSE。鉴权、限流、取消、协议错误或已开始输出后的中断均不触发插件降级。若只想让该模型使用 SSE，可把 API 类型改为 `openai-responses`。使用 `oai-responses-ws` 的 Pi 进程需要加载本插件。
 
 ## 按字段双栏编辑器
 
@@ -191,6 +227,8 @@ pi-subagents 接受这些 `subagents.agentOverrides.<name>` 字段：`descriptio
 pi-model-config/
 |-- assets/  # README artwork (repository only)
 |-- index.ts
+|-- responses-ws.ts
+|-- responses-continuation.ts
 |-- atomic-file.ts
 |-- azure-migration.ts
 |-- process-lock.ts
@@ -227,17 +265,18 @@ pi-model-config/
 
 | 对象 | 当前边界 |
 | --- | --- |
-| 原生模型字段与 Compat | 测试目标为 Pi 1.6.0，覆盖 Qwen Individual CN 模型继承及上述四个 Compat 字段；验证范围不含远程 Provider 服务 |
+| 原生模型字段与 Compat | 测试目标为 Pi 1.10.0，覆盖 Qwen Individual CN 模型继承及上述四个 Compat 字段；验证范围不含远程 Provider 服务 |
 | 模型元数据搜索 | 当前交互已用 Pi 1.6.0 实际扩展加载器/命令验证，并在本机 Pi 1.7.0 补测 Gemini 别名路径；采用脚本驱动组件渲染，1.7.0 仅代表该局部路径，见[验证记录](docs/model-metadata-search.md) |
 | Subagent 编辑 | 文档对齐 pi-subagents 0.68.0；其他合法字段保留 |
 | 交互式配置 | 需要 Pi TUI；非 TUI 在读写模型配置前停止 |
 | 原生配置文件 | 接受 JSONC；成功保存后规范化为 JSON |
-| Provider 注册 | 由 Pi 负责；本插件不动态注册 |
+| Provider 注册 | Pi 管理 Provider 和模型目录；插件只注册 `oai-responses-ws` API |
+| WebSocket | Pi 1.10.0 本地测试网关：Provider/Model 路由、SSE、连接复用、工具调用、取消和失败处理；实际服务需另行验证 |
 | 外部 CLI agents | 原生 Pi child 的 model / thinking / tools 设置不适用，见上文限制 |
 
 ## 开发
 
-当前 Pi 测试目标为 **1.6.0**，与本插件的包版本独立。项目跟进新的 Pi 发行版本时，测试依赖（包括 `@earendil-works/pi-tui`、`@earendil-works/pi-coding-agent` 以及直接使用的 `@earendil-works/pi-ai` 等 Pi 包）按该版本对应的上游依赖固定，并同步更新锁文件和相关宿主路径验证。测试依赖锁定不会改变用户的 Pi 运行环境，也不代表所有 Provider 或未来 Pi 版本都已验证。
+当前 Pi 测试目标为 **1.10.0**，与本插件的包版本独立。项目跟进新的 Pi 发行版本时，测试依赖（包括 `@earendil-works/pi-tui`、`@earendil-works/pi-coding-agent` 以及直接使用的 `@earendil-works/pi-ai` 等 Pi 包）按该版本对应的上游依赖固定，并同步更新锁文件和相关宿主路径验证。测试依赖锁定不会改变用户的 Pi 运行环境，也不代表所有 Provider 或未来 Pi 版本都已验证。
 
 ```bash
 npm ci

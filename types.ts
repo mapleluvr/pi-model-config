@@ -227,11 +227,14 @@ export interface CompatConfig {
   allowedFallbackModels?: AllowedFallbackModelConfig[];
 }
 
+export const RESPONSES_WS_API = "oai-responses-ws";
+
 /** API type options */
 export const API_TYPES = [
   { id: "openai-completions", label: "OpenAI Chat Completions (推荐)" },
   { id: "anthropic-messages", label: "Anthropic Messages" },
   { id: "openai-responses", label: "OpenAI Responses" },
+  { id: RESPONSES_WS_API, label: "OpenAI Responses (WebSocket)" },
   { id: "azure-openai-responses", label: "Azure OpenAI Responses" },
   { id: "openai-codex-responses", label: "OpenAI Codex Responses" },
   { id: "google-generative-ai", label: "Google Generative AI" },

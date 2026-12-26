@@ -23,12 +23,14 @@
   },
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "check": "node --experimental-strip-types --check index.ts && node --experimental-strip-types --check atomic-file.ts && node --experimental-strip-types --check azure-migration.ts && node --experimental-strip-types --check process-lock.ts && node --experimental-strip-types --check config-validation.ts && node --experimental-strip-types --check config.ts && node --experimental-strip-types --check types.ts && node --experimental-strip-types --check payload-config.ts && node --experimental-strip-types --check payload-coordinator.ts && node --experimental-strip-types --check config-actions.ts && node --experimental-strip-types --check endpoint-models.ts && node --experimental-strip-types --check settings-panel.ts && node --experimental-strip-types --check field-editors.ts && node --experimental-strip-types --check own-keys.ts && node --experimental-strip-types --check model-fields.ts && node --experimental-strip-types --check model-metadata.ts && node --experimental-strip-types --check model-metadata-preview.ts && node --experimental-strip-types --check subagent-settings.ts && node --experimental-strip-types --check compat-settings.ts && node --experimental-strip-types --check searchable-select.ts && node --experimental-strip-types --check searchable-multi-select.ts && node --experimental-strip-types --check tool-options.ts && node --experimental-strip-types --check subagent-ui.ts && node --experimental-strip-types --check model-editor.ts && node --experimental-strip-types --check provider-editor.ts"
+    "check": "node --experimental-strip-types --check index.ts && node --experimental-strip-types --check atomic-file.ts && node --experimental-strip-types --check azure-migration.ts && node --experimental-strip-types --check process-lock.ts && node --experimental-strip-types --check config-validation.ts && node --experimental-strip-types --check config.ts && node --experimental-strip-types --check types.ts && node --experimental-strip-types --check payload-config.ts && node --experimental-strip-types --check payload-coordinator.ts && node --experimental-strip-types --check config-actions.ts && node --experimental-strip-types --check endpoint-models.ts && node --experimental-strip-types --check settings-panel.ts && node --experimental-strip-types --check field-editors.ts && node --experimental-strip-types --check own-keys.ts && node --experimental-strip-types --check model-fields.ts && node --experimental-strip-types --check model-metadata.ts && node --experimental-strip-types --check model-metadata-preview.ts && node --experimental-strip-types --check subagent-settings.ts && node --experimental-strip-types --check compat-settings.ts && node --experimental-strip-types --check searchable-select.ts && node --experimental-strip-types --check searchable-multi-select.ts && node --experimental-strip-types --check tool-options.ts && node --experimental-strip-types --check subagent-ui.ts && node --experimental-strip-types --check model-editor.ts && node --experimental-strip-types --check provider-editor.ts && node --experimental-strip-types --check responses-ws.ts && node --experimental-strip-types --check responses-continuation.ts"
   },
   "dependencies": {
-    "jsonc-parser": "^3.3.1"
+    "jsonc-parser": "^3.3.1",
+    "ws": "^8.23.4"
   },
   "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
     "@earendil-works/pi-coding-agent": "*",
     "@earendil-works/pi-tui": "*"
   },
@@ -38,9 +40,10 @@
     }
   },
   "devDependencies": {
-    "@earendil-works/pi-ai": "1.6.0",
-    "@earendil-works/pi-coding-agent": "1.6.0",
-    "@earendil-works/pi-tui": "1.6.0"
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-tui": "1.10.0",
+    "@types/ws": "^8.18.2"
   },
   "pi": {
     "extensions": [

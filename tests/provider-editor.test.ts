@@ -122,6 +122,27 @@ async function editProviderCompat(actions: ModelConfigActions, selections: strin
   assert.deepEqual(pending, []);
 }
 
+test("Provider API selector offers oai-responses-ws and keeps model-level overrides", async () => withAgentDir(async (_dir, actions) => {
+  const provider = {
+    baseUrl: "https://example.invalid/v1",
+    api: "openai-responses",
+    models: [{ id: "one" }, { id: "two", api: "openai-completions" }],
+  };
+  writeModelsConfig({ providers: { local: provider } });
+  const panels = [panelResult("edit-field", "general", "api"), panelResult("back")];
+  const ctx = {
+    ui: {
+      select: async (_title: string, options: string[]) => {
+        assert.ok(options.includes("oai-responses-ws"));
+        return "oai-responses-ws";
+      },
+      notify() {},
+    },
+  } as any;
+  await runProviderEditor(ctx, "local", { actions, openPanel: async () => panels.shift()! });
+  assert.deepEqual(readModelsConfig().providers.local, { ...provider, api: "oai-responses-ws" });
+}));
+
 test("Provider Compat saves classifier image settings without losing unrelated fields", async () => withAgentDir(async (_agentDir, actions) => {
   writeModelsConfig({
     $schema: "https://pi.dev/schemas/models.schema.json",

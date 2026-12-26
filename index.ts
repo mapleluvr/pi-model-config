@@ -12,6 +12,7 @@ import * as path from "node:path";
 import * as process from "node:process";
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { ModelConfigActions } from "./config-actions.ts";
+import { registerResponsesWs } from "./responses-ws.ts";
 import { readModelsConfig } from "./config.ts";
 import { mergePayloadIntoRequest } from "./payload-config.ts";
 import {
@@ -637,6 +638,8 @@ async function manageSubagentModelSettings(pi: ExtensionAPI, ctx: ExtensionComma
 // ═══════════════════════════════════════════════════════
 
 export default async function (pi: ExtensionAPI) {
+  registerResponsesWs(pi);
+
   pi.on("before_provider_request", (event, ctx) => {
     const model = ctx.model;
     if (!model) return undefined;
@@ -751,7 +754,8 @@ export default async function (pi: ExtensionAPI) {
             "1. 添加 Provider → 自动保存到 models.json\n" +
             "2. 为 Provider 添加 Models → 自动保存\n" +
             "3. 关闭 /model 对话框 → 重新打开 (Ctrl+L)\n" +
-            "4. Pi 自动重新加载 models.json → 新模型出现",
+            "4. Pi 自动重新加载 models.json → 新模型出现\n" +
+            "oai-responses-ws：websocket 发全量，websocket-cached 和 auto 优先发增量，sse 直接走 HTTP。",
             "info",
           );
         }

@@ -22,7 +22,7 @@
 
 ---
 
-Pi Model Config 1.2.2 adds `/model-config`, a field-oriented terminal editor for native Providers, Models, private request Payloads, and Subagent overrides. It does not register Providers dynamically; Pi continues to own `models.json` loading and ModelRegistry refresh.
+Pi Model Config 1.2.2 adds `/model-config`, a field-oriented terminal editor for native Providers, Models, private request Payloads, and Subagent overrides. Pi owns `models.json` loading and ModelRegistry refresh. The extension also provides an opt-in `oai-responses-ws` API for custom Providers.
 
 ## Key Features
 
@@ -64,6 +64,42 @@ Run:
 ```
 
 The main menu opens Provider and Model configuration, unchanged Subagent configuration, transaction diagnostics and recovery, and usage guidance. After a model change, close and reopen Pi's `/model` selector so Pi reloads `models.json`.
+
+### Enable WebSocket for a custom Provider
+
+Use an endpoint that supports the OpenAI Responses WebSocket protocol. In `/model-config`, select `oai-responses-ws` when creating a Provider or change General → API type on an existing Provider. To try one model first, set its Endpoint → API type instead. Reopen `/model` and select the model.
+
+Equivalent `models.json` configuration (include the version path in the base URL; Pi appends `/responses`):
+
+```json
+{
+  "providers": {
+    "my-gateway": {
+      "api": "oai-responses-ws",
+      "baseUrl": "https://gateway.example.com/v1",
+      "apiKey": "$GATEWAY_API_KEY",
+      "models": [{ "id": "my-model" }]
+    }
+  }
+}
+```
+
+Pi reads `transport` from `settings.json`. The example above connects to `wss://gateway.example.com/v1/responses`.
+
+| transport | Request behavior |
+| --- | --- |
+| `sse` | Direct HTTP SSE (Server-Sent Events) |
+| `websocket` | Reuse the socket and send the full input each turn |
+| `websocket-cached` | Send full input first, then `previous_response_id` and new input when possible |
+| `auto` or omitted | Prefer the same incremental mode as `websocket-cached` |
+
+For example, after a tool call the delta often contains only `function_call_output`. This saves upload bytes. Billing and prompt cache hits depend on the server.
+
+- Sequential requests reuse a socket when the session, Provider, model, URL and headers match. Concurrent requests use separate sockets. Reuse expires after 5 minutes idle or 45 minutes total.
+- The previous input and assistant reply must match the new input prefix, with unchanged parameters except `max_output_tokens`. Edited history, compaction or reconnection will send full input. Explicit `previous_response_id` values remain caller-managed.
+- An initial `previous_response_not_found` error on a delta triggers one full-input retry on a fresh socket.
+- Authentication, Headers, Compat, tools and private Payloads use the OpenAI Responses implementation. WebSocket frames omit the HTTP-only `stream`, `stream_options`, `background` and `background_options` fields.
+- An unsupported upgrade or a disconnect before the first event falls back to full-input SSE for this session and route. Authentication failures, rate limits, cancellation, protocol errors and interrupted output do not trigger fallback. To use SSE for just one model, set its API type to `openai-responses`. Every Pi process using `oai-responses-ws` needs this extension loaded.
 
 ## Field-oriented editor
 
@@ -191,6 +227,8 @@ The first three paths use `<PI_CODING_AGENT_DIR>` when that environment variable
 pi-model-config/
 |-- assets/  # README artwork (repository only)
 |-- index.ts
+|-- responses-ws.ts
+|-- responses-continuation.ts
 |-- atomic-file.ts
 |-- azure-migration.ts
 |-- process-lock.ts
@@ -227,17 +265,18 @@ The published package contains only root runtime TypeScript modules, the bilingu
 
 | Surface | Current boundary |
 | --- | --- |
-| Native model fields and Compat | Pi 1.6.0 test target; includes Qwen Individual CN model inheritance and the four Compat settings above. Live provider services are outside these checks. |
+| Native model fields and Compat | Pi 1.10.0 test target; includes Qwen Individual CN model inheritance and the four Compat settings above. Live provider services are outside these checks. |
 | Model metadata search | Current interaction checked through Pi 1.6.0's actual extension loader and command; the Gemini alias path was also checked with local Pi 1.7.0. Scripted component rendering only; 1.7.0 coverage is limited to that path. See [verification](docs/model-metadata-search.md) |
 | Subagent editor | Documented against pi-subagents 0.68.0; other valid fields are preserved |
 | Interactive configuration | Requires Pi TUI; non-TUI calls stop before model configuration IO |
 | Native configuration | Reads JSONC; successful saves normalize it to JSON |
-| Provider registration | Remains Pi's responsibility; no dynamic registration here |
+| Provider registration | Pi manages Providers and catalogs; the extension registers only the `oai-responses-ws` API |
+| WebSocket | Local gateway with Pi 1.10.0: Provider/Model routing, SSE, connection reuse, tool calls, aborts and failures. Live gateways require separate verification. |
 | External CLI agents | Native Pi child model / thinking / tools settings do not apply; see the restrictions above |
 
 ## Development
 
-The current Pi test target is **1.6.0**, independent of this extension's package version. When the project follows a new Pi release, its test dependencies—including `@earendil-works/pi-tui`, `@earendil-works/pi-coding-agent`, and directly used Pi packages such as `@earendil-works/pi-ai`—are pinned to the corresponding upstream versions, with the lockfile and relevant host-path checks updated together. These test pins do not change the user's Pi runtime or establish compatibility with every provider or future Pi release.
+The current Pi test target is **1.10.0**, independent of this extension's package version. When the project follows a new Pi release, its test dependencies—including `@earendil-works/pi-tui`, `@earendil-works/pi-coding-agent`, and directly used Pi packages such as `@earendil-works/pi-ai`—are pinned to the corresponding upstream versions, with the lockfile and relevant host-path checks updated together. These test pins do not change the user's Pi runtime or establish compatibility with every provider or future Pi release.
 
 ```bash
 npm ci

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { getBuiltinModels } from "@earendil-works/pi-ai/providers/all";
 import { writeModelsConfig, readModelsConfig } from "../config.ts";
 import { validateModelsCandidate } from "../config-validation.ts";
 import { customProviderNeedsProviderApi } from "../model-editor.ts";
@@ -25,7 +26,8 @@ test("Qwen Individual CN can add a model and inherit Pi's built-in API and endpo
       modelsStorePath: join(dir, "store.json"), refreshOnCreate: false, allowModelNetwork: false });
     assert.equal(runtime.getError(), undefined);
     const alias = runtime.getModel(qwen, "test-alias");
-    const builtin = runtime.getModel(qwen, "qwen4-max-preview");
+    // Preview IDs rotate. Compare against the current bundled catalog, independently of the alias.
+    const builtin = getBuiltinModels(qwen).find(model => model.api === "openai-completions");
     assert.ok(alias && builtin);
     assert.ok(builtin.baseUrl && builtin.api);
     assert.equal(alias.baseUrl, builtin.baseUrl);

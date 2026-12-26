@@ -117,6 +117,9 @@ test("plans the removed sendSessionIdHeader migration per API family", () => {
     { sessionAffinityFormat: "openai-nosession" },
   );
 
+  const ws = planLegacySessionAffinityMigration({ sendSessionIdHeader: false }, "oai-responses-ws");
+  assert.equal(ws?.setSessionAffinityFormat, "openai-nosession");
+
   const anthropic = planLegacySessionAffinityMigration({ sendSessionIdHeader: false }, "anthropic-messages");
   assert.ok(anthropic, "a stored false value must stay removable on other APIs");
   assert.equal(anthropic.setSessionAffinityFormat, undefined);
